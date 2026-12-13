@@ -1,0 +1,108 @@
+
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.20;
+
+contract ArbitrumMusicLibrary {
+
+    address public owner;
+
+    struct Content {
+        uint256 id;
+        string title;
+        string creator;
+        string contentURI;
+        uint256 price;
+        bool isMusic;
+        address uploader;
+    }
+
+    uint256 public contentCount;
+
+    mapping(uint256 => Content) public contents;
+    mapping(uint256 => mapping(address => bool)) public owned;
+    mapping(address => uint256[]) public playlists;
+
+    event ContentAdded(
+        uint256 id,
+        string title,
+        bool isMusic
+    );
+
+    event ContentPurchased(
+        uint256 id,
+        address buyer
+    );
+
+    constructor() {
+        owner = msg.sender;
+    }
+
+    function addContent(
+        string memory title,
+        string memory creator,
+        string memory contentURI,
+        uint256 price,
+        bool isMusic
+    ) public {
+        contentCount++;
+
+        contents[contentCount] = Content(
+            contentCount,
+            title,
+            creator,
+            contentURI,
+            price,
+            isMusic,
+            msg.sender
+        );
+
+        emit ContentAdded(
+            contentCount,
+            title,
+            isMusic
+        );
+    }
+
+    function purchaseContent(uint256 id)
+        public
+        payable
+    {
+        Content storage item = contents[id];
+
+        require(id > 0 && id <= contentCount, "Invalid ID");
+        require(!owned[id][msg.sender], "Already owned");
+        require(msg.value >= item.price, "Insufficient payment");
+
+        owned[id][msg.sender] = true;
+
+        payable(item.uploader).transfer(item.price);
+
+        if (msg.value > item.price) {
+            payable(msg.sender).transfer(msg.value - item.price);
+        }
+
+        emit ContentPurchased(id, msg.sender);
+    }
+
+    function addToPlaylist(uint256 id) public {
+        require(id > 0 && id <= contentCount, "Invalid ID");
+
+        playlists[msg.sender].push(id);
+    }
+
+    function getMyPlaylist()
+        public
+        view
+        returns (uint256[] memory)
+    {
+        return playlists[msg.sender];
+    }
+
+    function getContent(uint256 id)
+        public
+        view
+        returns (Content memory)
+    {
+        return contents[id];
+    }
+}
